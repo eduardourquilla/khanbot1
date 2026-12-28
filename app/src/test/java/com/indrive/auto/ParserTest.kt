@@ -29,7 +29,7 @@ class ParserTest {
 
     @Test fun precioDesdeBotonGanaSobreCuerpo() {
         val t = listOf("Solicitud de viaje", "A 0,5 km", "B 5,0 km")
-        assertEquals(Action.ACEPTAR, Parser.analyze(t, cfg, precioBoton = 3.900).action)
+        assertEquals(Action.ACEPTAR, Parser.analyze(t, cfg, precioBoton = 3900).action)
     }
 
     @Test fun botonConPrecioLargoEsAceptar() {
