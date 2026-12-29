@@ -47,7 +47,15 @@ class ListService : AccessibilityService() {
         @Volatile var statMatches: Int = 0
         @Volatile var statOffers: Int = 0
         @Volatile var statAccepted: Int = 0
+
         private const val TARGET_PKG = "sinet.startup.inDriver"
+        private const val STAGE_NONE = 0
+        private const val STAGE_OPENING_CARD = 1
+        private const val STAGE_WAITING_DETAIL = 2
+        private const val STAGE_TAPPED_OFFER = 3
+        private const val STAGE_ENTERING_AMOUNT = 4
+        private const val STAGE_CONFIRMING = 5
+        private const val STAGE_GOING_BACK = 6
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -69,14 +77,6 @@ class ListService : AccessibilityService() {
         "precio justo", "moto", "auto", "promo", "taxi", "comodidad",
         "efectivo", "tarjeta", "nuevo", "viaje", "solicitud de viaje"
     )
-
-    private val STAGE_NONE = 0
-    private val STAGE_OPENING_CARD = 1
-    private val STAGE_WAITING_DETAIL = 2
-    private val STAGE_TAPPED_OFFER = 3
-    private val STAGE_ENTERING_AMOUNT = 4
-    private val STAGE_CONFIRMING = 5
-    private val STAGE_GOING_BACK = 6
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -126,7 +126,6 @@ class ListService : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
-    // --- Registro persistente de ofertas ---
     private fun loadOffers(prefs: android.content.SharedPreferences): MutableMap<String, Long> {
         val raw = prefs.getString("offer_log", "{}") ?: "{}"
         val map = mutableMapOf<String, Long>()
@@ -454,4 +453,21 @@ class ListService : AccessibilityService() {
 
     private fun maybeScroll(nodes: List<AccessibilityNodeInfo>, prefs: android.content.SharedPreferences, now: Long) {
         if (!prefs.getBoolean("deep", true)) return
-        val scrollNode = nodes.fi
+        val scrollNode = nodes.firstOrNull { it.isScrollable && it.isVisibleToUser } ?: return
+        if (scrollSteps < 4 && scrollDir == 1) {
+            scrollNode.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            scrollSteps++
+        } else {
+            scrollDir = -1
+            scrollNode.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+            scrollSteps--
+            if (scrollSteps <= 0) { scrollDir = 1; scrollSteps = 0 }
+        }
+        busyUntil = now + 700
+    }
+
+    private fun roundUp05(v: Double): Double = ceil(v * 2.0) / 2.0
+
+    private fun formatMoney(v: Double): String =
+        if (v % 1.0 == 0.0) v.toInt().toString() else String.format("%.2f", v)
+}
