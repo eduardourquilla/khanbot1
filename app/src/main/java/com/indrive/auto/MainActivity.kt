@@ -1,104 +1,179 @@
 package com.indrive.auto
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
-import android.text.Editable
 import android.text.InputType
-import android.text.TextWatcher
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import java.io.File
+import android.view.View
+import android.widget.*
 
 class MainActivity : Activity() {
 
-    private lateinit var prefs: Prefs
+    private lateinit var areasEt: EditText
+    private lateinit var skipEt: EditText
+    private lateinit var maxPickupKmEt: EditText
+    private lateinit var maxPickupMinEt: EditText
+    private lateinit var minFareEt: EditText
+    private lateinit var minPerKmEt: EditText
+    private lateinit var targetPerKmEt: EditText
+    private lateinit var maxOffersEt: EditText
+    private lateinit var expireMinEt: EditText
+    private lateinit var penKmEt: EditText
+    private lateinit var penMinEt: EditText
+    private lateinit var deepCb: CheckBox
+    private lateinit var autoCb: CheckBox
+    private lateinit var acceptEt: EditText
+    private lateinit var statusTv: TextView
 
-    override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
-        prefs = Prefs(this)
-        val sc = ScrollView(this)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("cfg", Context.MODE_PRIVATE)
+
+        val scroll = ScrollView(this)
         val ll = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(40, 60, 40, 60)
+            setPadding(36, 36, 36, 36)
+            setBackgroundColor(Color.parseColor("#121212"))
         }
-        sc.addView(ll)
+        scroll.addView(ll)
+
+        fun label(t: String) = TextView(this).apply {
+            text = t; setTextColor(Color.WHITE); textSize = 14f; setPadding(0, 16, 0, 4)
+        }
+        fun input(hint: String, def: String, dec: Boolean = true) = EditText(this).apply {
+            this.hint = hint; setText(def); setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY); setBackgroundColor(Color.parseColor("#2A2A2A"))
+            setPadding(14, 14, 14, 14)
+            inputType = if (dec) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        else InputType.TYPE_CLASS_NUMBER
+        }
 
         ll.addView(TextView(this).apply {
-            text = "inDrive Auto v2"; textSize = 20f; setPadding(0, 0, 0, 40)
-        })
-        ll.addView(Button(this).apply {
-            text = "Abrir ajustes de accesibilidad"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            text = "RideList SV v2 — multi viaje"
+            setTextColor(Color.parseColor("#00E676")); textSize = 20f; setPadding(0, 0, 0, 12)
         })
 
-        ll.addView(sw("Acciones automaticas", "autoAceptar"))
-        ll.addView(sw("Omitir automatico", "autoOmitir"))
-        ll.addView(sw("Contraoferta automatica", "autoContra"))
+        ll.addView(label("Zonas permitidas (coma)"))
+        areasEt = input("Apopa, Cruz Roja", prefs.getString("areas", "Apopa"), false)
+        ll.addView(areasEt)
 
-        ll.addView(num("Precio minimo", "minPrecio", 0, false))
-        ll.addView(num("Ganancia neta minima", "minNeto", 0, false))
-        ll.addView(num("Costo por km", "costoKm", 0.0, true))
-        ll.addView(num("Comision %", "comisionPct", 0.0, true))
-        ll.addView(num("Recogida maxima x10 (25 = 2,5 km)", "maxKmA10", 25, false))
-        ll.addView(num("Ratio minimo precio/recogida", "minRatio", 0.0, true))
-        ll.addView(num("Valor por km para sugerir", "valorKm", 750.0, true))
-        ll.addView(num("Sugerido minimo", "minSugerido", 2700, false))
-        ll.addView(num("Tolerancia para aceptar", "tolerancia", 500, false))
-        ll.addView(num("Perdida maxima para contraofertar", "perdidaMax", 800, false))
+        ll.addView(label("Lugares a omitir (coma)"))
+        skipEt = input("Opcional", prefs.getString("skip", ""), false)
+        ll.addView(skipEt)
 
-        ll.addView(Button(this).apply {
-            text = "Ver ultima lectura"
-            setOnClickListener {
-                val f = File(getExternalFilesDir(null) ?: filesDir, "ultimo.txt")
-                alerta(if (f.exists()) f.readText() else "Sin lecturas todavia")
+        ll.addView(label("Distancia máx. hasta recogida (km) — 0 sin límite"))
+        maxPickupKmEt = input("5", prefs.getString("maxPickupKm", "5"))
+        ll.addView(maxPickupKmEt)
+
+        ll.addView(label("Tiempo máx. para recoger (min) — 0 sin límite"))
+        maxPickupMinEt = input("8", prefs.getString("maxPickupMin", "8"))
+        ll.addView(maxPickupMinEt)
+
+        ll.addView(label("Tarifa mínima aceptable (\$)"))
+        minFareEt = input("3", prefs.getString("minFare", "3"))
+        ll.addView(minFareEt)
+
+        ll.addView(label("Mínimo \$/km del viaje (A→B) — 0 sin límite"))
+        minPerKmEt = input("0.40", prefs.getString("minPerKm", "0"))
+        ll.addView(minPerKmEt)
+
+        ll.addView(label("Objetivo \$/km para contraoferta"))
+        targetPerKmEt = input("0.70", prefs.getString("targetPerKm", "0.70"))
+        ll.addView(targetPerKmEt)
+
+        ll.addView(label("Máximo de ofertas por cliente+viaje"))
+        maxOffersEt = input("3", prefs.getString("maxOffers", "3"), false)
+        ll.addView(maxOffersEt)
+
+        ll.addView(label("Caducar registro de ofertas tras (min)"))
+        expireMinEt = input("20", prefs.getString("expireMin", "20"), false)
+        ll.addView(expireMinEt)
+
+        ll.addView(label("Penalización por km de recogida (\$) en el ranking"))
+        penKmEt = input("0.30", prefs.getString("penKm", "0.30"))
+        ll.addView(penKmEt)
+
+        ll.addView(label("Penalización por min de recogida (\$) en el ranking"))
+        penMinEt = input("0.10", prefs.getString("penMin", "0.10"))
+        ll.addView(penMinEt)
+
+        deepCb = CheckBox(this).apply {
+            text = "Escaneo profundo (bajar/buscar más tarjetas)"
+            setTextColor(Color.WHITE); isChecked = prefs.getBoolean("deep", true)
+        }
+        ll.addView(deepCb)
+
+        autoCb = CheckBox(this).apply {
+            text = "Actuar automáticamente (apagado = solo ranking en pantalla)"
+            setTextColor(Color.WHITE); isChecked = prefs.getBoolean("auto", false)
+        }
+        ll.addView(autoCb)
+
+        ll.addView(label("Texto botón Aceptar"))
+        acceptEt = input("Aceptar", prefs.getString("accept", "Aceptar"), false)
+        ll.addView(acceptEt)
+
+        val saveBtn = Button(this).apply {
+            text = "Guardar reglas"
+            setBackgroundColor(Color.parseColor("#FFC107")); setTextColor(Color.BLACK)
+        }
+        saveBtn.setOnClickListener {
+            prefs.edit()
+                .putString("areas", areasEt.text.toString())
+                .putString("skip", skipEt.text.toString())
+                .putString("maxPickupKm", maxPickupKmEt.text.toString())
+                .putString("maxPickupMin", maxPickupMinEt.text.toString())
+                .putString("minFare", minFareEt.text.toString())
+                .putString("minPerKm", minPerKmEt.text.toString())
+                .putString("targetPerKm", targetPerKmEt.text.toString())
+                .putString("maxOffers", maxOffersEt.text.toString())
+                .putString("expireMin", expireMinEt.text.toString())
+                .putString("penKm", penKmEt.text.toString())
+                .putString("penMin", penMinEt.text.toString())
+                .putBoolean("deep", deepCb.isChecked)
+                .putBoolean("auto", autoCb.isChecked)
+                .putString("accept", acceptEt.text.toString())
+                .apply()
+            Toast.makeText(this, "Guardado", Toast.LENGTH_SHORT).show()
+        }
+        ll.addView(saveBtn)
+
+        val resetBtn = Button(this).apply {
+            text = "Borrar registro de ofertas"
+            setBackgroundColor(Color.parseColor("#B71C1C")); setTextColor(Color.WHITE)
+        }
+        resetBtn.setOnClickListener {
+            prefs.edit().remove("offer_log").apply()
+            Toast.makeText(this, "Registro borrado", Toast.LENGTH_SHORT).show()
+        }
+        ll.addView(resetBtn)
+
+        val accBtn = Button(this).apply {
+            text = "1. Abrir Accesibilidad"
+            setBackgroundColor(Color.parseColor("#2979FF")); setTextColor(Color.WHITE)
+        }
+        accBtn.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        ll.addView(accBtn)
+
+        ll.addView(label("Estado en vivo:"))
+        statusTv = TextView(this).apply {
+            setTextColor(Color.parseColor("#B0BEC5")); textSize = 13f
+            setBackgroundColor(Color.parseColor("#1E1E1E")); setPadding(14, 14, 14, 14)
+        }
+        ll.addView(statusTv)
+        setContentView(scroll)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        statusTv.post(object : Runnable {
+            override fun run() {
+                statusTv.text = ListService.lastLog
+                statusTv.postDelayed(this, 1000)
             }
         })
-
-        setContentView(sc)
     }
-
-    private fun sw(label: String, key: String) = CheckBox(this).apply {
-        text = label
-        isChecked = prefs.b(key, false)
-        setOnCheckedChangeListener { _, v -> prefs.putB(key, v) }
-    }
-
-    private fun num(label: String, key: String, def: Any, flotante: Boolean): LinearLayout {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 16, 0, 16)
-        }
-        row.addView(TextView(this).apply {
-            text = label; textSize = 13f
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        row.addView(EditText(this).apply {
-            inputType = if (flotante)
-                InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            else InputType.TYPE_CLASS_NUMBER
-            val actual = if (flotante) prefs.d(key, (def as Number).toDouble())
-                         else prefs.i(key, def as Int)
-            setText(actual.toString())
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.6f)
-            addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable) {
-                    if (flotante) s.toString().toDoubleOrNull()?.let { prefs.putD(key, it) }
-                    else s.toString().toIntOrNull()?.let { prefs.putI(key, it) }
-                }
-                override fun beforeTextChanged(c: CharSequence?, a: Int, b: Int, d: Int) {}
-                override fun onTextChanged(c: CharSequence?, a: Int, b: Int, d: Int) {}
-            })
-        })
-        return row
-    }
-
-    private fun alerta(t: String) =
-        AlertDialog.Builder(this).setMessage(t).setPositiveButton("OK", null).show()
 }
