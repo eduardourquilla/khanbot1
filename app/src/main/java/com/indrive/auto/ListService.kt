@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONObject
 import java.text.Normalizer
@@ -92,6 +93,10 @@ class ListService : AccessibilityService() {
     }
 
     override fun onInterrupt() {}
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // No se usa: el servicio trabaja con su propio bucle (handler)
+    }
 
     private val loop = object : Runnable {
         override fun run() {
@@ -448,7 +453,7 @@ class ListService : AccessibilityService() {
         while (p != null) { if (p.isClickable) { clickNode = p; break }; p = p.parent }
         tap(clickNode ?: best.trip.priceNode)
         lastLog = "👉 Abriendo mejor viaje: ${best.trip.client} (\$${best.trip.fare})"
-        beep()
+    beep()
     }
 
     private fun maybeScroll(nodes: List<AccessibilityNodeInfo>, prefs: android.content.SharedPreferences, now: Long) {
